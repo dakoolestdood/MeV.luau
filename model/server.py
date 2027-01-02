@@ -7,14 +7,16 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from mev_model import MeVTransformer, ModelConfig
 from tokenizer import MeVTokenizer
+from policy import load_boundaries
 
-CHECKPOINT = Path(os.getenv("MEV_CHECKPOINT", "../checkpoints/mev-small.pt"))
+CHECKPOINT = Path(os.getenv("MEV_CHECKPOINT", "../checkpoints/mev-instruct.pt"))
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 INFERENCE_TOKEN = os.getenv("MEV_INFERENCE_TOKEN", "")
 model = None
 tokenizer = MeVTokenizer()
+boundaries = load_boundaries()
 
-app = FastAPI(title="MeV Inference", version="0.2.0")
+app = FastAPI(title="MeV Inference", version="0.3.0")
 
 class Message(BaseModel):
     role: str
@@ -49,11 +51,17 @@ def chat(request: ChatRequest, authorization: str | None = Header(default=None))
     if any(message.role not in ("user", "assistant") for message in request.messages):
         raise HTTPException(status_code=400, detail="Unsupported message role.")
 
-    prompt = "".join(f"{m.role.upper()}: {m.content.strip()}\n" for m in request.messages[-12:]) + "ASSISTANT:"
-    prompt_ids = tokenizer.encode(prompt)
-    context = prompt_ids[-model.config.context_length:]
-    token_ids = torch.tensor(context, dtype=torch.long, device=DEVICE)[None, :]
+    # Owner policy is loaded server-side; clients cannot replace it in a request.
+    system_ids = tokenizer.encode(f"SYSTEM: {boundaries}\n")
+    if len(system_ids) >= model.config.context_length - 2:
+        raise HTTPException(status_code=500, detail="Boundary policy exceeds the model context. Increase context length and retrain.")
+    history = "".join(f"{m.role.upper()}: {m.content.strip()}\n" for m in request.messages[-12:])
+    history_ids = tokenizer.encode(history)
+    available = model.config.context_length - len(system_ids) - len(tokenizer.encode("ASSISTANT:"))
+    prompt_ids = system_ids + history_ids[-max(1, available):]
+    prompt_ids = prompt_ids[-model.config.context_length:]
+    token_ids = torch.tensor(prompt_ids, dtype=torch.long, device=DEVICE)[None, :]
     generated = model.generate(token_ids, max_new_tokens=180, temperature=0.8, top_k=40)
-    new_ids = generated[0, len(context):].tolist()
+    new_ids = generated[0, len(prompt_ids):].tolist()
     reply = tokenizer.decode(new_ids).split("\nUSER:", 1)[0].split("\nASSISTANT:", 1)[0].strip()
     return {"reply": reply or "I need more training before I can form a useful response."}
