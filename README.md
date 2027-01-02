@@ -6,7 +6,7 @@
 
 - `app/`: mobile-first Next.js chat interface and server-side API proxy.
 - `model/`: byte tokenizer, decoder-only Transformer, training loop, and FastAPI inference server.
-- `data/`: place a legally usable plain-text training corpus here (not committed by default).
+- `data/`: place a legally usable source corpus here as `source.txt` or `source.jsonl` (local data files are ignored by Git).
 - `checkpoints/`: generated model checkpoints (not committed).
 
 ## Web app
@@ -41,6 +41,8 @@ The starter byte-level tokenizer has 256 token IDs and needs no external tokeniz
 cd model
 MEV_CHECKPOINT=../checkpoints/mev-small.pt uvicorn server:app --host 0.0.0.0 --port 8000
 ```
+
+The included `model/Dockerfile` packages the inference API for a separate Python host. Mount the trained checkpoint at `/app/checkpoints/mev-small.pt` and set `MEV_INFERENCE_TOKEN` there before exposing the service.
 
 Set `MEV_INFERENCE_URL` in the Vercel project's environment variables to the public HTTPS base URL of this separately hosted service. Optionally set `MEV_INFERENCE_TOKEN` to the same private value on both services. The Next.js API route proxies requests to it. Do not expose private credentials in browser code.
 
