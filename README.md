@@ -5,64 +5,39 @@
 ## Project layout
 
 - `app/`: mobile-first Next.js chat interface and server-side API proxy.
-- `model/`: byte tokenizer, decoder-only Transformer, training loop, and FastAPI inference server.
-- `data/`: place a legally usable source corpus here as `source.txt` or `source.jsonl` (local data files are ignored by Git).
+- `model/`: byte tokenizer, decoder-only Transformer, pretraining, instruction tuning, and FastAPI inference server.
+- `config/boundaries.md`: owner-maintained default boundaries, loaded privately by the inference server.
+- `data/`: permitted training material (local corpus files are not committed by default).
 - `checkpoints/`: generated model checkpoints (not committed).
 
-## Web app
+## Prepare and train
 
-Requires Node.js 20.9+.
-
-```bash
-npm install
-cp .env.example .env.local
-npm run dev
-```
-
-Open http://localhost:3000. Without a trained model service, the UI remains usable as a project preview and explains that generation is not connected yet.
-
-## Train the first experimental model
-
-Training requires Python 3.10+ and PyTorch. A GPU is strongly recommended; CPU training is only suitable for tiny smoke tests.
+Use only text you created or have permission to use. See [data/README.md](data/README.md) for corpus formats.
 
 ```bash
-cd model
-python -m venv .venv
-pip install -r requirements.txt
-python prepare_data.py --input ../data/source.txt --output ../data/train.txt
-python train.py --data ../data/train.txt --steps 1000 --out ../checkpoints/mev-small.pt
+python model/prepare_data.py --input data/source.txt --output data/train.txt
+python model/train.py --data data/train.txt --context-length 1024 --steps 1000 --out checkpoints/mev-base.pt
+python model/instruction_tune.py --data data/instructions.jsonl --checkpoint checkpoints/mev-base.pt --out checkpoints/mev-instruct.pt
 ```
 
-The starter byte-level tokenizer has 256 token IDs and needs no external tokenizer download. The initial architecture is deliberately small (configurable width, layers, heads, context length). Its output quality depends entirely on the size, quality, and licensing of the training corpus and the available compute. A fresh checkpoint is an experiment, not a production-grade assistant.
+The first stage learns next-token patterns. The second stage masks user tokens from the loss and trains on assistant responses. Both stages require a substantial, reviewed dataset and suitable compute; a small smoke-test corpus will not produce a capable assistant. GPU training is strongly recommended.
 
 ## Run inference
 
 ```bash
-cd model
-MEV_CHECKPOINT=../checkpoints/mev-small.pt uvicorn server:app --host 0.0.0.0 --port 8000
+MEV_CHECKPOINT=checkpoints/mev-instruct.pt uvicorn model.server:app --host 0.0.0.0 --port 8000
 ```
 
-The included `model/Dockerfile` packages the inference API for a separate Python host. Mount the trained checkpoint at `/app/checkpoints/mev-small.pt` and set `MEV_INFERENCE_TOKEN` there before exposing the service.
+Mount the checkpoint and configure `MEV_CHECKPOINT` on a separate Python model host. Set `MEV_INFERENCE_URL` on Vercel to that host's HTTPS base URL. Set the same private `MEV_INFERENCE_TOKEN` on both services.
 
-Set `MEV_INFERENCE_URL` in the Vercel project's environment variables to the public HTTPS base URL of this separately hosted service. Optionally set `MEV_INFERENCE_TOKEN` to the same private value on both services. The Next.js API route proxies requests to it. Do not expose private credentials in browser code.
+## Boundaries
+
+The server loads `config/boundaries.md` privately and places it in a system-instruction position before conversation history. Set `MEV_BOUNDARIES_FILE` to use a different server-side file. Chat users cannot submit a replacement policy through the API. This is instruction conditioning, not a mathematical guarantee: the model must be trained and evaluated for policy-following, and a small model may fail to follow instructions.
 
 ## Tests
 
 ```bash
-cd model
-pytest -q
+cd model && pytest -q
 ```
 
-GitHub Actions also checks the TypeScript project and model tests on pushes to `main` and pull requests.
-
-## Mobile workflow
-
-The website can be edited through GitHub's mobile site/app and deployed through the repository's Vercel Git integration. Model training is a separate compute task; a phone or tablet can manage the project but is not expected to train a useful Transformer locally.
-
-## Safety and data
-
-Only train on text you have the right to use. Do not include private conversations, passwords, personal records, or other sensitive data in the corpus. This starter does not implement a moderation or safety layer; add and test one before making the service available to other people.
-
-## Current status
-
-V0.1 is the web and model-engine foundation. No pretrained weights are included, no model has been trained by this repository yet, and no inference endpoint is configured by default.
+GitHub Actions checks the web build and Python model tests. No trained checkpoint or live inference endpoint is included by default.
