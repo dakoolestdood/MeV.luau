@@ -17,6 +17,7 @@ def main():
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--resume", default="", help="Optional checkpoint path to resume")
     parser.add_argument("--eval-every", type=int, default=100)
     args = parser.parse_args()
 
@@ -29,12 +30,21 @@ def main():
         raise SystemExit("Training text is too short. Provide more text than the context length.")
     split = int(len(encoded) * 0.9)
     train_data, val_data = encoded[:split], encoded[split:]
-    if len(val_data) <= args.context_length:
+    if len(train_data) <= args.context_length + 1:
+        raise SystemExit("Training corpus is too small for the selected context length. Add more text or lower --context-length.")
+    if len(val_data) <= args.context_length + 1:
         val_data = train_data
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(context_length=args.context_length, width=args.width, layers=args.layers, heads=args.heads)
     model = MeVTransformer(config).to(device)
+    start_step = 0
+    if args.resume:
+        checkpoint = torch.load(args.resume, map_location=device, weights_only=True)
+        if checkpoint["config"] != config.__dict__:
+            raise SystemExit("Resume checkpoint configuration does not match the selected model settings.")
+        model.load_state_dict(checkpoint["model"])
+        start_step = int(checkpoint.get("step", 0))
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
     scaler_enabled = device == "cuda"
     print(f"Training from random initialization on {device}; parameters={sum(p.numel() for p in model.parameters()):,}")
@@ -45,7 +55,7 @@ def main():
         y = torch.stack([source[i + 1:i + args.context_length + 1] for i in starts]).to(device)
         return x, y
 
-    for step in range(1, args.steps + 1):
+    for step in range(start_step + 1, start_step + args.steps + 1):
         model.train()
         x, y = batch(train_data)
         optimizer.zero_grad(set_to_none=True)
@@ -64,7 +74,7 @@ def main():
 
     output = Path(args.out)
     output.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"config": config.__dict__, "model": model.state_dict(), "step": args.steps}, output)
+    torch.save({"config": config.__dict__, "model": model.state_dict(), "step": start_step + args.steps}, output)
     print(f"Saved checkpoint: {output}")
 
 if __name__ == "__main__":
