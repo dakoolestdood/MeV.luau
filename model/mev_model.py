@@ -1,5 +1,5 @@
 """Small decoder-only Transformer used by the MeV from-scratch experiment."""
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -9,7 +9,7 @@ VOCAB_SIZE = 256
 @dataclass
 class ModelConfig:
     vocab_size: int = VOCAB_SIZE
-    context_length: int = 256
+    context_length: int = 1024
     width: int = 256
     layers: int = 4
     heads: int = 4
@@ -44,13 +44,8 @@ class CausalSelfAttention(nn.Module):
 class FeedForward(nn.Module):
     def __init__(self, config):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(config.width, 4 * config.width),
-            nn.GELU(),
-            nn.Linear(4 * config.width, config.width),
-            nn.Dropout(config.dropout),
-        )
-
+        self.net = nn.Sequential(nn.Linear(config.width, 4 * config.width), nn.GELU(),
+                                 nn.Linear(4 * config.width, config.width), nn.Dropout(config.dropout))
     def forward(self, x):
         return self.net(x)
 
@@ -61,7 +56,6 @@ class Block(nn.Module):
         self.attn = CausalSelfAttention(config)
         self.ln2 = nn.LayerNorm(config.width)
         self.ff = FeedForward(config)
-
     def forward(self, x):
         x = x + self.attn(self.ln1(x))
         return x + self.ff(self.ln2(x))
@@ -96,7 +90,7 @@ class MeVTransformer(nn.Module):
         x = self.token_embedding(tokens) + self.position_embedding(positions)[None, :, :]
         x = self.final_norm(self.blocks(x))
         logits = self.lm_head(x)
-        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1)) if targets is not None else None
+        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1), ignore_index=-100) if targets is not None else None
         return logits, loss
 
     @torch.no_grad()
