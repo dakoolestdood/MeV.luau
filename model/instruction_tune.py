@@ -5,7 +5,6 @@ from pathlib import Path
 import torch
 from mev_model import MeVTransformer, ModelConfig
 from tokenizer import MeVTokenizer
-from policy import load_boundaries
 
 def load_examples(path, tokenizer, context_length):
     examples = []
