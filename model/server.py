@@ -53,15 +53,16 @@ def chat(request: ChatRequest, authorization: str | None = Header(default=None))
 
     # Owner policy is loaded server-side; clients cannot replace it in a request.
     system_ids = tokenizer.encode(f"SYSTEM: {boundaries}\n")
-    if len(system_ids) >= model.config.context_length - 2:
-        raise HTTPException(status_code=500, detail="Boundary policy exceeds the model context. Increase context length and retrain.")
+    max_new_tokens = 180
+    if len(system_ids) + max_new_tokens + 2 >= model.config.context_length:
+        raise HTTPException(status_code=500, detail="Boundary policy leaves insufficient context for a response. Increase context length and retrain.")
     history = "".join(f"{m.role.upper()}: {m.content.strip()}\n" for m in request.messages[-12:])
     history_ids = tokenizer.encode(history)
-    available = model.config.context_length - len(system_ids) - len(tokenizer.encode("ASSISTANT:"))
+    available = model.config.context_length - len(system_ids) - len(tokenizer.encode("ASSISTANT:")) - max_new_tokens
     prompt_ids = system_ids + history_ids[-max(1, available):]
     prompt_ids = prompt_ids[-model.config.context_length:]
     token_ids = torch.tensor(prompt_ids, dtype=torch.long, device=DEVICE)[None, :]
-    generated = model.generate(token_ids, max_new_tokens=180, temperature=0.8, top_k=40)
+    generated = model.generate(token_ids, max_new_tokens=max_new_tokens, temperature=0.8, top_k=40)
     new_ids = generated[0, len(prompt_ids):].tolist()
     reply = tokenizer.decode(new_ids).split("\nUSER:", 1)[0].split("\nASSISTANT:", 1)[0].strip()
     return {"reply": reply or "I need more training before I can form a useful response."}
