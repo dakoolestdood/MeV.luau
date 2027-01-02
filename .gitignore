@@ -9,3 +9,7 @@ __pycache__
 venv
 checkpoints/
 .DS_Store
+# Keep local training corpora and model weights out of Git.
+data/*.txt
+checkpoints/
+*.pt
