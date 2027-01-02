@@ -5,10 +5,12 @@ import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from mev_model import MeVTransformer, ModelConfig
+from tokenizer import MeVTokenizer
 
 CHECKPOINT = Path(os.getenv("MEV_CHECKPOINT", "../checkpoints/mev-small.pt"))
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 model = None
+tokenizer = MeVTokenizer()
 
 app = FastAPI(title="MeV Inference", version="0.1.0")
 
@@ -42,8 +44,8 @@ def chat(request: ChatRequest):
         raise HTTPException(status_code=400, detail="Unsupported message role.")
 
     prompt = "".join(f"{m.role.upper()}: {m.content}\n" for m in request.messages[-12:]) + "ASSISTANT:"
-    token_ids = torch.tensor(list(prompt.encode("utf-8")), dtype=torch.long, device=DEVICE)[None, :]
+    token_ids = torch.tensor(tokenizer.encode(prompt), dtype=torch.long, device=DEVICE)[None, :]
     token_ids = model.generate(token_ids, max_new_tokens=180, temperature=0.8, top_k=40)
-    generated = bytes(token_ids[0, len(list(prompt.encode("utf-8"))):].tolist()).decode("utf-8", errors="ignore")
+    generated = tokenizer.decode(token_ids[0, len(tokenizer.encode(prompt)):].tolist())
     reply = generated.split("\nUSER:", 1)[0].split("\nASSISTANT:", 1)[0].strip()
     return {"reply": reply or "I need more training before I can form a useful response."}
