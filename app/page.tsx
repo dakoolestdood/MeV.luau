@@ -13,10 +13,20 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [modelStatus, setModelStatus] = useState("CHECKING MODEL");
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health", { cache: "no-store" }).then((r) => r.json()).then((data) => {
+      if (!active) return;
+      const labels: Record<string, string> = { ready: "MODEL ONLINE", checkpoint_missing: "CHECKPOINT MISSING", not_configured: "MODEL NOT CONNECTED", unreachable: "MODEL OFFLINE", unavailable: "MODEL OFFLINE" };
+      setModelStatus(labels[data.status] || "MODEL STATUS UNKNOWN");
+    }).catch(() => { if (active) setModelStatus("MODEL STATUS UNKNOWN"); });
+    return () => { active = false; };
+  }, []);
 
   async function send() {
     const content = input.trim();
@@ -65,7 +75,7 @@ export default function Home() {
       </aside>
 
       <section className="main-panel">
-        <header className="topbar"><div className="mobile-brand"><span className="brand-mark">M</span> MeV</div><div className="model-status"><span className="status-dot" /> CUSTOM MODEL <span className="status-divider">/</span> IN DEVELOPMENT</div><button className="reset-button" onClick={reset}>↺ <span>Reset chat</span></button></header>
+        <header className="topbar"><div className="mobile-brand"><span className="brand-mark">M</span> MeV</div><div className="model-status"><span className="status-dot" /> MEV <span className="status-divider">/</span> {modelStatus}</div><button className="reset-button" onClick={reset}>↺ <span>Reset chat</span></button></header>
 
         <div className="conversation">
           <div className="intro">
