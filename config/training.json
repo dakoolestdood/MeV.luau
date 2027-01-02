@@ -1,0 +1,10 @@
+{
+  "language": "English",
+  "language_stage": "v1",
+  "tokenizer": "utf8-byte",
+  "model_initialization": "random",
+  "corpus_policy": "owner-reviewed and legally usable material only",
+  "instruction_format": "jsonl-messages-user-assistant",
+  "evaluation": "held-out data not included in training",
+  "notes": "English-first does not mean English-only tokenizer; the byte tokenizer can represent UTF-8 text in other languages, but V1 training and evaluation focus on English."
+}
