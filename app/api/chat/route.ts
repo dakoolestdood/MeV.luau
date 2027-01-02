@@ -31,9 +31,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const headers: HeadersInit = { "content-type": "application/json" };
+    const headers = new Headers({ "content-type": "application/json" });
     if (process.env.MEV_INFERENCE_TOKEN) {
-      headers.authorization = `Bearer ${process.env.MEV_INFERENCE_TOKEN}`;
+      headers.set("authorization", `Bearer ${process.env.MEV_INFERENCE_TOKEN}`);
     }
     const upstream = await fetch(`${endpoint}/chat`, {
       method: "POST",
