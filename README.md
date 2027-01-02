@@ -25,7 +25,7 @@ The first stage learns next-token patterns. The second stage masks user tokens f
 ## Run inference
 
 ```bash
-MEV_CHECKPOINT=checkpoints/mev-instruct.pt uvicorn model.server:app --host 0.0.0.0 --port 8000
+cd model && MEV_CHECKPOINT=../checkpoints/mev-instruct.pt uvicorn server:app --host 0.0.0.0 --port 8000
 ```
 
 Mount the checkpoint and configure `MEV_CHECKPOINT` on a separate Python model host. Set `MEV_INFERENCE_URL` on Vercel to that host's HTTPS base URL. Set the same private `MEV_INFERENCE_TOKEN` on both services.
