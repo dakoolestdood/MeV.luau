@@ -18,6 +18,7 @@ Use only text you created or have permission to use. See [data/README.md](data/R
 python model/prepare_data.py --input data/source.txt --output data/train.txt
 python model/train.py --data data/train.txt --context-length 1024 --steps 1000 --out checkpoints/mev-base.pt
 python model/instruction_tune.py --data data/instructions.jsonl --checkpoint checkpoints/mev-base.pt --out checkpoints/mev-instruct.pt
+python model/evaluate.py --checkpoint checkpoints/mev-base.pt --data data/validation.txt
 ```
 
 The first stage learns next-token patterns. The second stage masks user tokens from the loss and trains on assistant responses. Both stages require a substantial, reviewed dataset and suitable compute; a small smoke-test corpus will not produce a capable assistant. GPU training is strongly recommended.
