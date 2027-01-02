@@ -29,6 +29,7 @@ Training requires Python 3.10+ and PyTorch. A GPU is strongly recommended; CPU t
 cd model
 python -m venv .venv
 pip install -r requirements.txt
+python prepare_data.py --input ../data/source.txt --output ../data/train.txt
 python train.py --data ../data/train.txt --steps 1000 --out ../checkpoints/mev-small.pt
 ```
 
@@ -41,7 +42,16 @@ cd model
 MEV_CHECKPOINT=../checkpoints/mev-small.pt uvicorn server:app --host 0.0.0.0 --port 8000
 ```
 
-Set `MEV_INFERENCE_URL` in the Vercel project's environment variables to the public HTTPS base URL of this separately hosted service. The Next.js API route proxies requests to it. Do not expose private credentials in browser code.
+Set `MEV_INFERENCE_URL` in the Vercel project's environment variables to the public HTTPS base URL of this separately hosted service. Optionally set `MEV_INFERENCE_TOKEN` to the same private value on both services. The Next.js API route proxies requests to it. Do not expose private credentials in browser code.
+
+## Tests
+
+```bash
+cd model
+pytest -q
+```
+
+GitHub Actions also checks the TypeScript project and model tests on pushes to `main` and pull requests.
 
 ## Mobile workflow
 
