@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import torch
 from mev_model import MeVTransformer, ModelConfig
+from tokenizer import MeVTokenizer
 
 def main():
     parser = argparse.ArgumentParser()
@@ -23,7 +24,7 @@ def main():
     if not data_path.exists():
         raise SystemExit(f"Training file not found: {data_path}. Add a UTF-8 text corpus you have permission to use.")
     raw = data_path.read_text(encoding="utf-8")
-    encoded = torch.tensor(list(raw.encode("utf-8")), dtype=torch.long)
+    encoded = torch.tensor(MeVTokenizer().encode(raw), dtype=torch.long)
     if encoded.numel() < args.context_length + 2:
         raise SystemExit("Training text is too short. Provide more text than the context length.")
     split = int(len(encoded) * 0.9)
