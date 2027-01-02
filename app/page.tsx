@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
 const starter: Message[] = [{
@@ -18,8 +18,7 @@ export default function Home() {
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
 
-  async function send(event: FormEvent) {
-    event.preventDefault();
+  async function send() {
     const content = input.trim();
     if (!content || busy) return;
     const next = [...messages, { role: "user" as const, content }];
@@ -90,8 +89,8 @@ export default function Home() {
         </div>
 
         <div className="composer-wrap">
-          <form className="composer" onSubmit={send}>
-            <textarea ref={field} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(e); } }} placeholder="Message MeV..." rows={1} maxLength={12000} aria-label="Message MeV" />
+          <form className="composer" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+            <textarea ref={field} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} placeholder="Message MeV..." rows={1} maxLength={12000} aria-label="Message MeV" />
             <button className="send-button" disabled={!input.trim() || busy} aria-label="Send message">{busy ? "…" : "↑"}</button>
           </form>
           <div className="composer-hint"><span>↵ Send</span><span>SHIFT + ↵ New line</span><span className="hint-right">Your own model. Your own infrastructure.</span></div>
