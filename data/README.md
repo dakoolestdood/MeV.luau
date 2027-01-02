@@ -1,14 +1,27 @@
-# Training data
+# MeV training data
 
-Place your UTF-8 plain-text corpus here as `source.txt`, or a JSONL conversation corpus as `source.jsonl`. These local data files are ignored by Git.
+Only add text you created or have permission to use. Do not include private chats, personal
+records, credentials, or copyrighted text without a suitable license.
 
-Prepare it with:
+## Base language-model corpus
+
+Place UTF-8 plain text at `data/source.txt`, then run:
 
 ```bash
-cd model
-python prepare_data.py --input ../data/source.txt --output ../data/train.txt
+python model/prepare_data.py --input data/source.txt --output data/train.txt
 ```
 
-For JSONL, each line should be an object containing a `messages` array, with each message using `role` (`user` or `assistant`) and `content` (text).
+## Instruction examples
 
-Use only text you created, public-domain material, or material whose license explicitly permits your intended training use. Keep private, personal, copyrighted-without-permission, and secret information out of the dataset. A small or repetitive corpus will produce repetitive, low-quality output; the first checkpoint is only a learning experiment.
+Use UTF-8 JSONL at `data/instructions.jsonl`. Each line contains one conversation:
+
+```json
+{"messages":[{"role":"user","content":"Explain what a variable is."},{"role":"assistant","content":"A variable is a named place to store a value..."}]}
+```
+
+Only `user` and `assistant` roles are supported. The instruction-tuning stage masks user
+tokens from the loss and learns from assistant response tokens. Review every example for
+accuracy, variety, and licensing. Keep a separate held-out evaluation set.
+
+A small starter corpus is useful for smoke tests, not for creating a capable general assistant.
+Training from scratch requires a much larger corpus and suitable compute.
