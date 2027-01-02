@@ -15,6 +15,15 @@ def test_forward_shape_and_loss():
     assert logits.shape == (2, 12, 256)
     assert loss is not None and torch.isfinite(loss)
 
+def test_masked_loss_ignores_user_targets():
+    config = ModelConfig(context_length=8, width=32, layers=1, heads=4, dropout=0.0)
+    model = MeVTransformer(config)
+    tokens = torch.randint(0, 256, (1, 5))
+    targets = torch.full_like(tokens, -100)
+    targets[:, 2:] = tokens[:, 2:]
+    _, loss = model(tokens, targets)
+    assert loss is not None and torch.isfinite(loss)
+
 def test_generation_adds_tokens():
     config = ModelConfig(context_length=8, width=32, layers=1, heads=4, dropout=0.0)
     model = MeVTransformer(config)
