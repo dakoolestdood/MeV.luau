@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Send between 1 and 40 messages." }, { status: 400 });
   }
   if (messages.some((m) => !m || !["user", "assistant"].includes(m.role) ||
-      typeof m.content !== "string" || m.content.length > 12000)) {
+      typeof m.content !== "string" || m.content.trim().length === 0 || m.content.length > 12000)) {
     return NextResponse.json({ error: "A message is invalid or too long." }, { status: 400 });
   }
 
@@ -31,15 +31,27 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const headers: HeadersInit = { "content-type": "application/json" };
+    if (process.env.MEV_INFERENCE_TOKEN) {
+      headers.authorization = `Bearer ${process.env.MEV_INFERENCE_TOKEN}`;
+    }
     const upstream = await fetch(`${endpoint}/chat`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body: JSON.stringify({ messages }),
       signal: AbortSignal.timeout(90000),
       cache: "no-store",
     });
-    const data = await upstream.json().catch(() => ({ error: "Model service returned an unreadable response." }));
-    return NextResponse.json(data, { status: upstream.status });
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      const detail = typeof data.detail === "string" ? data.detail :
+        typeof data.error === "string" ? data.error : "MeV inference service returned an error.";
+      return NextResponse.json({ error: detail }, { status: upstream.status });
+    }
+    if (typeof data.reply !== "string") {
+      return NextResponse.json({ error: "MeV inference service returned an invalid response." }, { status: 502 });
+    }
+    return NextResponse.json({ reply: data.reply });
   } catch {
     return NextResponse.json({ error: "MeV's inference service could not be reached." }, { status: 502 });
   }
